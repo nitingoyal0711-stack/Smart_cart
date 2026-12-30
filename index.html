@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SmartCart Clustering System — Interactive Dashboard</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-2: #263449;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --c0: #38bdf8;
+      --c1: #34d399;
+      --c2: #fbbf24;
+      --c3: #f87171;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); min-height: 100vh; overflow-x: hidden; }
+    header {
+      background: var(--panel); border-bottom: 1px solid var(--border);
+      padding: 16px 24px; display: flex; flex-wrap: wrap; gap: 12px;
+      align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 30;
+    }
+    header h1 { font-size: 1.25rem; font-weight: 700; }
+    header p { font-size: 0.85rem; color: var(--muted); }
+    .header-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; position: relative; }
+    .badge {
+      background: rgba(56,189,248,0.15); color: var(--accent); border: 1px solid rgba(56,189,248,0.4);
+      padding: 6px 12px; border-radius: 999px; font-size: 0.8rem; font-weight: 600;
+    }
+    .btn {
+      background: var(--accent); color: #0f172a; border: none; padding: 8px 14px;
+      border-radius: 8px; font-weight: 600; font-size: 0.85rem; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      position: relative; overflow: hidden; transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s;
+    }
+    .btn-outline {
+      background: transparent; color: var(--text); border: 1px solid var(--border);
+      padding: 8px 12px; border-radius: 8px; font-size: 0.82rem; cursor: pointer;
+      position: relative; overflow: hidden; transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s, color 0.2s;
+    }
+    .btn-outline:hover, .btn-outline.active { border-color: var(--accent); color: var(--accent); }
+    input[type="file"] { display: none; }
+
+    /* 6. Magnetic Button */
+    .magnetic { will-change: transform; }
+
+    /* 7. Button to Progress */
+    .btn-progress-fill {
+      position: absolute; left: 0; top: 0; height: 100%; width: 0%;
+      background: rgba(15, 23, 42, 0.28); pointer-events: none; transition: width 0.6s ease;
+    }
+    .btn-outline .btn-progress-fill { background: rgba(56, 189, 248, 0.28); }
+    .btn.is-loading { pointer-events: none; opacity: 0.92; }
+
+    /* 4. Toggle Squash */
+    @keyframes squash {
+      0% { transform: scale(1, 1); }
+      30% { transform: scale(1.12, 0.86); }
+      55% { transform: scale(0.92, 1.08); }
+      80% { transform: scale(1.03, 0.97); }
+      100% { transform: scale(1, 1); }
+    }
+    .squash-anim { animation: squash 0.38s cubic-bezier(0.25, 1, 0.5, 1); }
+    .like-btn {
+      display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px;
+      border-radius: 999px; border: 1px solid var(--border); background: var(--panel-2);
+      color: var(--muted); font-size: 0.82rem; font-weight: 600; cursor: pointer;
+      transition: color 0.2s, border-color 0.2s, background 0.2s;
+    }
+    .like-btn.liked { color: #f87171; border-color: #f87171; background: rgba(248,113,113,0.12); }
+
+    /* 5. Origin-Aware Menu */
+    .menu-wrap { position: relative; }
+    .origin-menu {
+      position: absolute; top: calc(100% + 8px); right: 0; min-width: 210px;
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px;
+      padding: 6px; box-shadow: 0 18px 36px rgba(0,0,0,0.45);
+      transform-origin: top right; opacity: 0; transform: scale(0.6) translateY(-6px);
+      pointer-events: none; transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
+      z-index: 40;
+    }
+    .origin-menu.open { opacity: 1; transform: scale(1) translateY(0); pointer-events: auto; }
+    .origin-menu button {
+      width: 100%; text-align: left; background: transparent; border: none; color: var(--text);
+      padding: 8px 10px; border-radius: 6px; font-size: 0.82rem; cursor: pointer;
+    }
+    .origin-menu button:hover { background: rgba(56,189,248,0.15); color: var(--accent); }
+
+    /* 3. Tab Pill Glide */
+    nav.tabs {
+      display: flex; gap: 6px; padding: 12px 24px; border-bottom: 1px solid var(--border);
+      background: var(--bg); flex-wrap: wrap; position: relative;
+    }
+    .tab-pill-track {
+      position: relative; display: flex; gap: 4px; flex-wrap: wrap;
+      background: rgba(30,41,59,0.65); padding: 4px; border-radius: 10px; border: 1px solid var(--border);
+    }
+    .tab-pill {
+      position: absolute; top: 4px; left: 4px; height: calc(100% - 8px); border-radius: 7px;
+      background: rgba(56,189,248,0.2); border: 1px solid rgba(56,189,248,0.45);
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), width 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none; z-index: 0;
+    }
+    .tab-btn {
+      background: transparent; color: var(--muted); border: none; padding: 8px 16px;
+      font-size: 0.88rem; font-weight: 600; cursor: pointer; border-radius: 7px;
+      position: relative; z-index: 1; transition: color 0.2s;
+    }
+    .tab-btn.active { color: var(--accent); }
+
+    main { padding: 20px 24px 40px; max-width: 1400px; margin: 0 auto; position: relative; }
+    .tab-panel { display: none; animation: panelFade 0.24s ease; }
+    .tab-panel.active { display: block; }
+    @keyframes panelFade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* 2. Skeleton Handoff */
+    .skeleton-overlay {
+      display: none; gap: 14px; margin-bottom: 18px;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    }
+    .skeleton-overlay.active { display: grid; }
+    .skel-card {
+      height: 92px; border-radius: 12px; border: 1px solid var(--border);
+      background: linear-gradient(90deg, #1e293b 25%, #2b3b54 50%, #1e293b 75%);
+      background-size: 200% 100%; animation: shimmer 1s linear infinite;
+    }
+    @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+    /* 8. Velocity Tilt */
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-bottom: 20px; perspective: 900px; }
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px;
+      transition: transform 0.14s ease-out, border-color 0.15s ease, background 0.15s ease;
+    }
+    .tilt-card { transform-style: preserve-3d; will-change: transform; }
+    .metric-label { font-size: 0.8rem; color: var(--muted); margin-bottom: 6px; }
+    .metric-value { font-size: 1.6rem; font-weight: 700; }
+    .cluster-card { cursor: pointer; border-left: 4px solid var(--border); }
+    .cluster-card.selected { border-color: var(--accent); background: var(--panel-2); }
+    .cluster-title { font-weight: 700; font-size: 1rem; margin-bottom: 4px; }
+    .cluster-sub { font-size: 0.82rem; color: var(--muted); margin-bottom: 10px; }
+    .two-col { display: grid; grid-template-columns: 1.4fr 1fr; gap: 18px; }
+    @media (max-width: 960px) { .two-col { grid-template-columns: 1fr; } }
+    canvas { width: 100%; height: 420px; background: #0b1220; border-radius: 10px; border: 1px solid var(--border); display: block; }
+    .controls-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .slider-box label { display: flex; justify-content: space-between; font-size: 0.82rem; color: var(--muted); margin-bottom: 4px; }
+    .slider-box input[type="range"] { width: 100%; accent-color: var(--accent); }
+    .presets { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.8rem; white-space: nowrap; }
+    th, td { padding: 9px 12px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { background: #162032; color: var(--accent); position: sticky; top: 0; font-weight: 600; }
+    tr:hover td { background: rgba(56,189,248,0.06); }
+
+    /* 1. Search Expand */
+    .search-expand-wrap { position: relative; display: flex; align-items: center; }
+    .search-bar {
+      width: 190px; padding: 8px 12px 8px 32px; border-radius: 999px;
+      border: 1px solid var(--border); background: #0b1220; color: var(--text);
+      transition: width 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s, box-shadow 0.2s;
+      outline: none;
+    }
+    .search-bar:focus, .search-bar.has-value {
+      width: 340px; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(56,189,248,0.16);
+    }
+    .search-icon { position: absolute; left: 11px; color: var(--muted); font-size: 0.85rem; pointer-events: none; }
+
+    /* Add Filter / Clear All Filters */
+    .filter-bar {
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+      margin-bottom: 12px;
+    }
+    .filter-chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 600;
+      background: rgba(56,189,248,0.14); border: 1px solid rgba(56,189,248,0.4);
+      color: var(--accent);
+    }
+    .filter-chip button {
+      background: transparent; border: none; color: var(--muted);
+      cursor: pointer; font-size: 0.9rem; line-height: 1; padding: 0 2px;
+    }
+    .filter-chip button:hover { color: #f87171; }
+    .filter-row {
+      display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+      background: #0b1220; border: 1px solid var(--border);
+      padding: 10px; border-radius: 10px; margin-bottom: 12px;
+    }
+    .filter-row select, .filter-row input {
+      padding: 7px 10px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--panel); color: var(--text); font-size: 0.82rem; outline: none;
+    }
+    .filter-row select:focus, .filter-row input:focus { border-color: var(--accent); }
+
+    /* 9. Hold to Confirm */
+    .hold-btn {
+      position: relative; overflow: hidden; user-select: none; -webkit-user-select: none;
+      background: transparent; color: #f87171; border: 1px solid rgba(248,113,113,0.45);
+      padding: 8px 14px; border-radius: 8px; font-size: 0.82rem; font-weight: 600; cursor: pointer;
+    }
+    .hold-btn .hold-fill {
+      position: absolute; left: 0; top: 0; height: 100%; width: 0%;
+      background: rgba(248,113,113,0.28); pointer-events: none; transition: width 0.08s linear;
+    }
+    .hold-btn span { position: relative; z-index: 1; }
+
+    .sim-result {
+      padding: 16px; border-radius: 10px; background: #0b1220; border: 1px solid var(--border); margin-top: 10px;
+    }
+    .bar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; font-size: 0.85rem; }
+    .bar-track { flex: 1; height: 12px; background: #0b1220; border-radius: 999px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 999px; transition: width 0.4s cubic-bezier(0.22, 1, 0.36, 1); }
+    .note { font-size: 0.82rem; color: var(--muted); margin-top: 8px; line-height: 1.45; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>SmartCart Clustering System</h1>
+    <p>Interactive Customer Segmentation Dashboard — All 22 Original Columns Preserved</p>
+  </div>
+  <div class="header-actions">
+    <span class="badge" id="colBadge">22 Columns Preserved</span>
+    <span class="badge" id="rowBadge">Sample: 24 Rows</span>
+
+    <!-- 4. Toggle Squash (Likes) -->
+    <button class="like-btn" id="likeBtn" title="Bookmark / Like this segment view">
+      <span id="likeIcon">&#9825;</span> <span id="likeText">Like</span> <b id="likeCount">217</b>
+    </button>
+
+    <!-- 6. Magnetic + 7. Button to Progress -->
+    <label class="btn magnetic" id="uploadBtn" for="csvFile">
+      <span class="btn-progress-fill" id="uploadProgress"></span>
+      <span id="uploadLabel" style="position:relative;z-index:1;">Upload smartcart_customers.csv</span>
+    </label>
+    <input type="file" id="csvFile" accept=".csv" />
+
+    <!-- 5. Origin-Aware Menu -->
+    <div class="menu-wrap">
+      <button class="btn-outline magnetic" id="menuToggleBtn">Actions &#9662;</button>
+      <div class="origin-menu" id="originMenu">
+        <button onclick="jumpTab('overview'); closeMenu();">Overview &amp; Segments</button>
+        <button onclick="jumpTab('scatter'); closeMenu();">Open Cluster Map</button>
+        <button onclick="jumpTab('simulator'); closeMenu();">Open Customer Simulator</button>
+        <button onclick="exportSampleCSV(); closeMenu();">Export Current Table CSV</button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<nav class="tabs">
+  <div class="tab-pill-track" id="tabTrack">
+    <div class="tab-pill" id="tabPill"></div>
+    <button class="tab-btn active" data-tab="overview">1. Overview &amp; Segments</button>
+    <button class="tab-btn" data-tab="scatter">2. Interactive Cluster Map</button>
+    <button class="tab-btn" data-tab="simulator">3. Live Customer Simulator</button>
+    <button class="tab-btn" data-tab="dataset">4. Full 22-Column Dataset</button>
+  </div>
+</nav>
+
+<main>
+  <!-- 2. Skeleton Handoff Overlay -->
+  <div class="skeleton-overlay" id="skeletonOverlay">
+    <div class="skel-card"></div>
+    <div class="skel-card"></div>
+    <div class="skel-card"></div>
+    <div class="skel-card"></div>
+  </div>
+
+  <!-- TAB 1: OVERVIEW -->
+  <section id="overview" class="tab-panel active">
+    <div class="grid-4">
+      <div class="card tilt-card"><div class="metric-label">Total Customers</div><div class="metric-value" id="mRows">24</div></div>
+      <div class="card tilt-card"><div class="metric-label">Original Columns (Kept)</div><div class="metric-value">22</div></div>
+      <div class="card tilt-card"><div class="metric-label">Active Clusters (K)</div><div class="metric-value">4</div></div>
+      <div class="card tilt-card"><div class="metric-label">Avg. Yearly Income</div><div class="metric-value" id="mIncome">$0</div></div>
+    </div>
+
+    <div class="grid-4" id="clusterCards"></div>
+
+    <div class="two-col">
+      <div class="card">
+        <h3 style="margin-bottom: 12px;">Cluster Size Distribution</h3>
+        <div id="sizeBars"></div>
+        <p class="note">Click any cluster card above to filter the Cluster Map and Dataset Explorer to that segment.</p>
+      </div>
+      <div class="card">
+        <h3 style="margin-bottom: 12px;">Recommended Marketing Strategy</h3>
+        <div id="strategyBox"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2: INTERACTIVE SCATTER -->
+  <section id="scatter" class="tab-panel">
+    <div class="two-col">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
+          <h3>Income vs. Total Spending (Interactive Cluster Map)</h3>
+          <!-- 9. Hold to Confirm -->
+          <button class="hold-btn" id="resetFilterBtn" title="Press and hold to reset cluster filter">
+            <span class="hold-fill" id="holdFill"></span>
+            <span id="holdLabel">Hold to Reset Filter</span>
+          </button>
+        </div>
+        <canvas id="scatterCanvas" width="760" height="420"></canvas>
+        <p class="note">Hover over any dot to inspect that customer's ID, Income, Total Spending, Recency, and Cluster. The red dot shows your simulated customer from Tab 3.</p>
+      </div>
+      <div class="card">
+        <h3 style="margin-bottom: 10px;">Hovered / Selected Customer</h3>
+        <div id="hoverInfo" class="sim-result">Move your cursor over a point on the scatter plot to inspect a customer record.</div>
+        <h3 style="margin: 18px 0 10px;">Cluster Averages (Key Attributes)</h3>
+        <div class="table-wrap"><table id="profileTable"></table></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 3: SIMULATOR -->
+  <section id="simulator" class="tab-panel">
+    <div class="card">
+      <h3 style="margin-bottom: 10px;">Live Customer Segment Simulator</h3>
+      <div class="presets">
+        <button class="btn-outline magnetic" onclick="applyPreset('vip', this)">Preset: VIP Spender</button>
+        <button class="btn-outline magnetic" onclick="applyPreset('budget', this)">Preset: Budget Deal Hunter</button>
+        <button class="btn-outline magnetic" onclick="applyPreset('atrisk', this)">Preset: At-Risk Inactive</button>
+        <button class="btn-outline magnetic" onclick="applyPreset('regular', this)">Preset: Regular Family</button>
+      </div>
+      <div class="controls-grid">
+        <div class="slider-box"><label>Year_Birth <span id="vBirth">1982</span></label><input type="range" id="sBirth" min="1945" max="2002" value="1982"></div>
+        <div class="slider-box"><label>Income ($) <span id="vInc">58000</span></label><input type="range" id="sInc" min="10000" max="120000" step="1000" value="58000"></div>
+        <div class="slider-box"><label>MntWines <span id="vWine">300</span></label><input type="range" id="sWine" min="0" max="1400" step="10" value="300"></div>
+        <div class="slider-box"><label>MntMeatProducts <span id="vMeat">180</span></label><input type="range" id="sMeat" min="0" max="1000" step="10" value="180"></div>
+        <div class="slider-box"><label>Recency (Days) <span id="vRec">28</span></label><input type="range" id="sRec" min="0" max="100" value="28"></div>
+        <div class="slider-box"><label>NumWebVisitsMonth <span id="vVis">5</span></label><input type="range" id="sVis" min="0" max="15" value="5"></div>
+        <div class="slider-box"><label>Kidhome <span id="vKid">0</span></label><input type="range" id="sKid" min="0" max="3" value="0"></div>
+        <div class="slider-box"><label>Teenhome <span id="vTeen">0</span></label><input type="range" id="sTeen" min="0" max="3" value="0"></div>
+      </div>
+      <div style="margin-bottom: 10px;">
+        <button class="btn magnetic" id="simRunBtn">
+          <span class="btn-progress-fill" id="simProgress"></span>
+          <span id="simBtnLabel" style="position:relative;z-index:1;">Run Segment Prediction</span>
+        </button>
+      </div>
+      <div class="sim-result" id="simResult"></div>
+    </div>
+  </section>
+
+  <!-- TAB 4: FULL 22-COLUMN DATASET -->
+  <section id="dataset" class="tab-panel">
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+        <h3>Dataset Explorer — All 22 Original Columns</h3>
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          <!-- 1. Search Expand -->
+          <div class="search-expand-wrap">
+            <span class="search-icon">&#128269;</span>
+            <input class="search-bar" id="searchInput" type="text" placeholder="Search ID, Education..." />
+          </div>
+          <!-- Add Filter Button -->
+          <button class="btn magnetic" id="addFilterToggleBtn" type="button">+ Add Filter</button>
+          <!-- Clear All Filters Button -->
+          <button class="btn-outline" id="clearAllFiltersBtn" type="button" style="color:#f87171; border-color:rgba(248,113,113,0.45);">Clear All Filters</button>
+        </div>
+      </div>
+
+      <!-- Inline Add Filter Builder (hidden until clicked) -->
+      <div class="filter-row" id="filterBuilder" style="display:none;">
+        <select id="fCol"></select>
+        <select id="fOp">
+          <option value="contains">contains</option>
+          <option value="=">=</option>
+          <option value=">=">&ge;</option>
+          <option value="<=">&le;</option>
+        </select>
+        <input id="fVal" type="text" placeholder="Value (e.g. PhD or 50000)" />
+        <button class="btn" id="applyFilterBtn" type="button">Apply</button>
+        <button class="btn-outline" id="cancelFilterBtn" type="button">Cancel</button>
+      </div>
+
+      <!-- Active Filter Chips -->
+      <div class="filter-bar" id="activeFiltersBar"></div>
+
+      <div class="table-wrap" style="max-height: 500px; overflow-y: auto;">
+        <table id="dataTable"></table>
+      </div>
+      <p class="note" id="tableNote"></p>
+    </div>
+  </section>
+</main>
+
+<script>
+const COLS_22 = [
+  "ID","Year_Birth","Education","Marital_Status","Income","Kidhome","Teenhome",
+  "Dt_Customer","Recency","MntWines","MntFruits","MntMeatProducts","MntFishProducts",
+  "MntSweetProducts","MntGoldProds","NumDealsPurchases","NumWebPurchases",
+  "NumCatalogPurchases","NumStorePurchases","NumWebVisitsMonth","Complain","Response"
+];
+
+const CLUSTER_META = [
+  { name: "Cluster 0: VIP High Spenders", color: "#38bdf8", desc: "High income, high wine & meat spending, low recency.", action: "Offer loyalty rewards, exclusive early access, and premium bundles." },
+  { name: "Cluster 1: Regular Family Shoppers", color: "#34d399", desc: "Moderate income, balanced household spending with kids/teens.", action: "Target with family combo packs and repeat-purchase reminders." },
+  { name: "Cluster 2: Budget Deal Hunters", color: "#fbbf24", desc: "Lower income, frequent web visits and discount-driven orders.", action: "Send flash-sale alerts, coupon codes, and free-shipping thresholds." },
+  { name: "Cluster 3: At-Risk / Inactive", color: "#f87171", desc: "High recency (many days since last purchase) and low recent activity.", action: "Run win-back email campaigns with limited-time comeback discounts." }
+];
+
+const SAMPLE_ROWS = [
+  [5524,1957,"Graduation","Single",58138,0,0,"04-09-2012",58,635,88,546,172,88,88,3,8,10,4,7,0,1],
+  [2174,1954,"Graduation","Single",46344,1,1,"08-03-2014",38,11,1,6,2,1,6,2,1,1,2,5,0,0],
+  [4141,1965,"Graduation","Together",71613,0,0,"21-08-2013",26,426,49,127,111,21,42,1,8,2,10,4,0,0],
+  [6182,1984,"Graduation","Together",26646,1,0,"10-02-2014",26,11,4,20,10,3,5,2,2,0,4,6,0,0],
+  [5324,1981,"PhD","Married",58293,1,0,"19-01-2014",94,173,43,118,46,27,15,5,5,3,6,5,0,0],
+  [7446,1967,"Master","Together",62513,0,1,"09-09-2013",16,520,42,98,0,42,14,2,6,4,10,6,0,0],
+  [965,1971,"Graduation","Divorced",55635,0,1,"13-11-2012",34,235,65,164,50,49,27,4,7,3,7,6,0,0],
+  [6177,1985,"PhD","Married",33454,1,0,"08-05-2013",32,76,10,56,3,1,23,2,4,0,4,8,0,0],
+  [4855,1974,"PhD","Together",30351,1,0,"06-06-2013",19,14,0,24,3,3,2,1,3,0,2,9,0,1],
+  [5899,1950,"PhD","Together",5648,1,1,"13-03-2014",68,28,0,6,1,1,13,1,1,0,0,20,0,0],
+  [1994,1983,"Graduation","Married",51381,1,0,"15-11-2013",11,5,5,6,0,2,1,1,1,0,2,7,0,0],
+  [387,1976,"Basic","Married",7500,0,0,"13-11-2012",59,6,16,11,11,1,16,1,2,0,3,8,0,0],
+  [2125,1959,"Graduation","Divorced",63033,0,0,"15-11-2013",82,194,61,480,225,112,30,1,3,4,8,2,0,0],
+  [8180,1952,"Master","Divorced",59354,1,1,"15-11-2013",53,233,2,53,3,5,14,3,6,1,5,6,0,0],
+  [2569,1987,"Graduation","Married",17323,0,0,"10-10-2012",38,3,14,17,6,1,5,1,1,0,3,8,0,0],
+  [2114,1946,"PhD","Single",82800,0,0,"24-11-2012",23,1006,22,115,59,68,45,1,7,6,12,3,0,1],
+  [9736,1980,"Graduation","Married",41850,1,1,"24-12-2012",51,53,5,19,2,13,4,3,3,0,3,8,0,0],
+  [4939,1946,"Graduation","Together",37760,0,0,"31-08-2012",20,84,5,38,150,12,28,2,4,1,6,7,0,0],
+  [6565,1949,"Master","Married",76995,0,1,"28-03-2013",91,1012,80,498,0,16,176,2,11,4,9,5,0,0],
+  [2278,1985,"2n Cycle","Single",33812,1,0,"03-11-2012",86,4,17,19,30,24,39,2,2,1,3,6,0,0],
+  [9360,1982,"Graduation","Married",37040,0,0,"08-08-2012",41,86,2,73,69,38,48,1,4,2,5,8,0,0],
+  [5376,1979,"Graduation","Married",2447,1,0,"06-01-2013",42,1,1,1725,1,1,1,15,0,28,0,1,0,0],
+  [1993,1949,"PhD","Married",58607,0,1,"23-12-2012",63,867,0,86,0,0,19,3,2,3,9,8,0,0],
+  [4047,1954,"PhD","Married",65324,0,1,"11-01-2014",0,384,0,102,21,32,5,3,6,2,9,4,0,0]
+].map(arr => Object.fromEntries(COLS_22.map((c, i) => [c, arr[i]])));
+
+let rawData = [...SAMPLE_ROWS];
+let activeCluster = null;
+let customFilters = []; // { col, op, val }
+let plotPoints = [];
+let likeCount = 217;
+let isLiked = false;
+
+function totalSpending(r) {
+  return (+r.MntWines||0)+(+r.MntFruits||0)+(+r.MntMeatProducts||0)+(+r.MntFishProducts||0)+(+r.MntSweetProducts||0)+(+r.MntGoldProds||0);
+}
+
+function assignCluster(r) {
+  const inc = +r.Income || 0;
+  const spend = totalSpending(r);
+  const rec = +r.Recency || 0;
+  if (rec >= 70 && spend < 700) return 3;
+  if (inc >= 60000 || spend >= 900) return 0;
+  if (inc < 40000 && spend < 300) return 2;
+  return 1;
+}
+
+function processData() {
+  rawData.forEach(r => {
+    r._spend = totalSpending(r);
+    r._cluster = assignCluster(r);
+  });
+}
+
+function parseCSV(text) {
+  const lines = text.trim().split(/\r?\n/);
+  const headers = lines[0].split(",").map(h => h.trim().replace(/^"|"$/g, ""));
+  const rows = [];
+  for (let i = 1; i < lines.length; i++) {
+    if (!lines[i].trim()) continue;
+    const vals = lines[i].split(",").map(v => v.trim().replace(/^"|"$/g, ""));
+    const obj = {};
+    COLS_22.forEach(col => {
+      const idx = headers.indexOf(col);
+      obj[col] = idx >= 0 ? (vals[idx] ?? "") : "";
+    });
+    rows.push(obj);
+  }
+  return rows;
+}
+
+function triggerSquash(el) {
+  if (!el) return;
+  el.classList.remove("squash-anim");
+  void el.offsetWidth;
+  el.classList.add("squash-anim");
+}
+
+function renderOverview() {
+  const n = rawData.length;
+  const avgInc = Math.round(rawData.reduce((s, r) => s + (+r.Income || 0), 0) / Math.max(1, n));
+  document.getElementById("mRows").textContent = n;
+  document.getElementById("mIncome").textContent = "$" + avgInc.toLocaleString();
+  document.getElementById("rowBadge").textContent = `${n} Customers Loaded`;
+
+  const counts = [0, 0, 0, 0];
+  rawData.forEach(r => counts[r._cluster]++);
+
+  const cardsEl = document.getElementById("clusterCards");
+  cardsEl.innerHTML = CLUSTER_META.map((m, i) => `
+    <div class="card cluster-card tilt-card ${activeCluster === i ? 'selected' : ''}" style="border-left-color:${m.color}" onclick="toggleCluster(${i}, this)">
+      <div class="cluster-title" style="color:${m.color}">${m.name}</div>
+      <div class="cluster-sub">${counts[i]} customers (${((counts[i]/n)*100).toFixed(1)}%)</div>
+      <div style="font-size:0.82rem;">${m.desc}</div>
+    </div>
+  `).join("");
+
+  document.getElementById("sizeBars").innerHTML = CLUSTER_META.map((m, i) => `
+    <div class="bar-row">
+      <span style="width:170px;">${m.name.split(":")[1]}</span>
+      <div class="bar-track"><div class="bar-fill" style="width:${(counts[i]/n)*100}%; background:${m.color};"></div></div>
+      <span style="width:45px; text-align:right;">${counts[i]}</span>
+    </div>
+  `).join("");
+
+  const idx = activeCluster ?? 0;
+  document.getElementById("strategyBox").innerHTML = `
+    <div style="color:${CLUSTER_META[idx].color}; font-weight:700; margin-bottom:6px;">${CLUSTER_META[idx].name}</div>
+    <p style="font-size:0.9rem; line-height:1.5;">${CLUSTER_META[idx].action}</p>
+    <p class="note">Data source retains all 22 raw attributes from SmartCart.</p>
+  `;
+
+  bindVelocityTilt();
+}
+
+function toggleCluster(i, el) {
+  triggerSquash(el);
+  activeCluster = activeCluster === i ? null : i;
+  renderAll();
+}
+
+function getSimulatedCustomer() {
+  const inc = +document.getElementById("sInc").value;
+  const wine = +document.getElementById("sWine").value;
+  const meat = +document.getElementById("sMeat").value;
+  const rec = +document.getElementById("sRec").value;
+  const vis = +document.getElementById("sVis").value;
+  const kid = +document.getElementById("sKid").value;
+  const teen = +document.getElementById("sTeen").value;
+  const birth = +document.getElementById("sBirth").value;
+  const spend = wine + meat + 120;
+  const r = { Income: inc, MntWines: wine, MntMeatProducts: meat, MntFruits: 30, MntFishProducts: 30, MntSweetProducts: 30, MntGoldProds: 30, Recency: rec, NumWebVisitsMonth: vis, Kidhome: kid, Teenhome: teen, Year_Birth: birth };
+  return { ...r, _spend: spend, _cluster: assignCluster(r) };
+}
+
+function renderScatter() {
+  const canvas = document.getElementById("scatterCanvas");
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+
+  const pad = 48;
+  const maxInc = Math.max(100000, ...rawData.map(r => +r.Income || 0));
+  const maxSp = Math.max(2000, ...rawData.map(r => r._spend || 0));
+
+  ctx.strokeStyle = "#334155";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(pad, 20); ctx.lineTo(pad, H - pad); ctx.lineTo(W - 20, H - pad);
+  ctx.stroke();
+
+  ctx.fillStyle = "#94a3b8"; ctx.font = "12px sans-serif";
+  ctx.fillText("Yearly Income ($)", W / 2 - 45, H - 14);
+  ctx.save(); ctx.translate(16, H / 2 + 40); ctx.rotate(-Math.PI / 2);
+  ctx.fillText("Total Spending", 0, 0); ctx.restore();
+
+  plotPoints = [];
+  rawData.forEach(r => {
+    const x = pad + ((Math.min(maxInc, +r.Income || 0)) / maxInc) * (W - pad - 24);
+    const y = (H - pad) - ((Math.min(maxSp, r._spend || 0)) / maxSp) * (H - pad - 24);
+    const faded = activeCluster !== null && r._cluster !== activeCluster;
+    ctx.globalAlpha = faded ? 0.14 : 0.85;
+    ctx.fillStyle = CLUSTER_META[r._cluster].color;
+    ctx.beginPath(); ctx.arc(x, y, faded ? 3.5 : 5, 0, Math.PI * 2); ctx.fill();
+    plotPoints.push({ x, y, r });
+  });
+
+  const sim = getSimulatedCustomer();
+  const sx = pad + ((Math.min(maxInc, sim.Income)) / maxInc) * (W - pad - 24);
+  const sy = (H - pad) - ((Math.min(maxSp, sim._spend)) / maxSp) * (H - pad - 24);
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = "#ff4757"; ctx.strokeStyle = "#fff"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(sx, sy, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+}
+
+function renderProfileTable() {
+  const rows = CLUSTER_META.map((m, i) => {
+    const sub = rawData.filter(r => r._cluster === i);
+    const avg = fn => sub.length ? Math.round(sub.reduce((s, r) => s + fn(r), 0) / sub.length) : 0;
+    return `<tr>
+      <td style="color:${m.color};font-weight:700;">C${i}</td>
+      <td>${sub.length}</td>
+      <td>$${avg(r => +r.Income || 0).toLocaleString()}</td>
+      <td>${avg(r => r._spend)}</td>
+      <td>${avg(r => +r.Recency || 0)}d</td>
+      <td>${avg(r => +r.NumWebVisitsMonth || 0)}</td>
+    </tr>`;
+  }).join("");
+  document.getElementById("profileTable").innerHTML = `
+    <thead><tr><th>Cluster</th><th>Count</th><th>Avg Income</th><th>Avg Spend</th><th>Avg Recency</th><th>Web Visits</th></tr></thead>
+    <tbody>${rows}</tbody>
+  `;
+}
+
+function renderSimulator() {
+  ["Birth","Inc","Wine","Meat","Rec","Vis","Kid","Teen"].forEach(k => {
+    document.getElementById("v"+k).textContent = document.getElementById("s"+k).value;
+  });
+  const sim = getSimulatedCustomer();
+  const meta = CLUSTER_META[sim._cluster];
+  document.getElementById("simResult").innerHTML = `
+    <div style="font-size:1.15rem; font-weight:700; color:${meta.color}; margin-bottom:6px;">Predicted Segment: ${meta.name}</div>
+    <div style="font-size:0.9rem; margin-bottom:6px;">Income: <b>$${sim.Income.toLocaleString()}</b> &nbsp;|&nbsp; Estimated Total Spend: <b>${sim._spend}</b> &nbsp;|&nbsp; Recency: <b>${sim.Recency} days</b></div>
+    <div style="font-size:0.88rem; color:var(--muted);"><b>Recommended Action:</b> ${meta.action}</div>
+  `;
+}
+
+function applyPreset(p, btnEl) {
+  triggerSquash(btnEl);
+  const map = {
+    vip: [1972, 84000, 920, 480, 12, 3, 0, 0],
+    budget: [1988, 24000, 20, 30, 22, 9, 1, 0],
+    atrisk: [1976, 48000, 110, 60, 88, 4, 1, 1],
+    regular: [1981, 52000, 240, 150, 25, 5, 1, 0]
+  }[p];
+  ["sBirth","sInc","sWine","sMeat","sRec","sVis","sKid","sTeen"].forEach((id, i) => {
+    document.getElementById(id).value = map[i];
+  });
+  renderSimulator();
+  renderScatter();
+}
+
+function matchesCustomFilter(r, f) {
+  const raw = r[f.col];
+  const str = String(raw ?? "").toLowerCase();
+  const q = String(f.val).trim().toLowerCase();
+  if (f.op === "contains") return str.includes(q);
+  const numRaw = Number(raw);
+  const numVal = Number(f.val);
+  const bothNum = raw !== "" && f.val !== "" && !Number.isNaN(numRaw) && !Number.isNaN(numVal);
+  if (f.op === "=") return bothNum ? numRaw === numVal : str === q;
+  if (f.op === ">=") return bothNum && numRaw >= numVal;
+  if (f.op === "<=") return bothNum && numRaw <= numVal;
+  return true;
+}
+
+function renderFilterChips() {
+  const bar = document.getElementById("activeFiltersBar");
+  const chips = [];
+  if (activeCluster !== null) {
+    chips.push(`<span class="filter-chip">Cluster = C${activeCluster} <button onclick="activeCluster=null; renderAll();" title="Remove">&times;</button></span>`);
+  }
+  customFilters.forEach((f, idx) => {
+    chips.push(`<span class="filter-chip">${f.col} ${f.op} "${f.val}" <button onclick="removeFilter(${idx})" title="Remove">&times;</button></span>`);
+  });
+  bar.innerHTML = chips.join("");
+}
+
+function removeFilter(idx) {
+  customFilters.splice(idx, 1);
+  renderTable();
+}
+
+function renderTable() {
+  const input = document.getElementById("searchInput");
+  const q = input.value.toLowerCase();
+  input.classList.toggle("has-value", q.length > 0);
+  renderFilterChips();
+
+  const filtered = rawData.filter(r => {
+    if (activeCluster !== null && r._cluster !== activeCluster) return false;
+    if (!customFilters.every(f => matchesCustomFilter(r, f))) return false;
+    if (!q) return true;
+    return `${r.ID} ${r.Education} ${r.Marital_Status}`.toLowerCase().includes(q);
+  });
+
+  const limit = 100;
+  const shown = filtered.slice(0, limit);
+  document.getElementById("dataTable").innerHTML = `
+    <thead><tr><th>Cluster</th>${COLS_22.map(c => `<th>${c}</th>`).join("")}</tr></thead>
+    <tbody>${shown.map(r => `<tr>
+      <td style="color:${CLUSTER_META[r._cluster].color};font-weight:700;">C${r._cluster}</td>
+      ${COLS_22.map(c => `<td>${r[c]}</td>`).join("")}
+    </tr>`).join("")}</tbody>
+  `;
+  document.getElementById("tableNote").textContent = `Showing ${shown.length} of ${filtered.length} matching records (all 22 original columns preserved).`;
+}
+
+function renderAll() {
+  processData();
+  renderOverview();
+  renderProfileTable();
+  renderSimulator();
+  renderScatter();
+  renderTable();
+}
+
+/* 3. Tab Pill Glide + 2. Skeleton Handoff */
+function moveTabPill(btn) {
+  const pill = document.getElementById("tabPill");
+  if (!pill || !btn) return;
+  pill.style.width = btn.offsetWidth + "px";
+  pill.style.transform = `translateX(${btn.offsetLeft - 4}px)`;
+}
+
+function jumpTab(tabId) {
+  const btn = document.querySelector(`.tab-btn[data-tab="${tabId}"]`);
+  if (!btn) return;
+  document.querySelectorAll(".tab-btn").forEach(el => el.classList.remove("active"));
+  document.querySelectorAll(".tab-panel").forEach(el => el.classList.remove("active"));
+  btn.classList.add("active");
+  moveTabPill(btn);
+
+  const skel = document.getElementById("skeletonOverlay");
+  skel.classList.add("active");
+  setTimeout(() => {
+    skel.classList.remove("active");
+    document.getElementById(tabId).classList.add("active");
+    if (tabId === "scatter") renderScatter();
+  }, 190);
+}
+
+document.querySelectorAll(".tab-btn").forEach(btn => {
+  btn.addEventListener("click", () => jumpTab(btn.dataset.tab));
+});
+
+/* 4. Toggle Squash (Like button) */
+document.getElementById("likeBtn").addEventListener("click", e => {
+  const btn = e.currentTarget;
+  isLiked = !isLiked;
+  likeCount += isLiked ? 1 : -1;
+  btn.classList.toggle("liked", isLiked);
+  document.getElementById("likeIcon").innerHTML = isLiked ? "&#9829;" : "&#9825;";
+  document.getElementById("likeCount").textContent = likeCount;
+  triggerSquash(btn);
+});
+
+/* 5. Origin-Aware Menu */
+const menuBtn = document.getElementById("menuToggleBtn");
+const originMenu = document.getElementById("originMenu");
+function closeMenu() { originMenu.classList.remove("open"); }
+menuBtn.addEventListener("click", e => {
+  e.stopPropagation();
+  originMenu.classList.toggle("open");
+});
+document.addEventListener("click", e => {
+  if (!originMenu.contains(e.target) && e.target !== menuBtn) closeMenu();
+});
+
+/* 6. Magnetic Button */
+document.querySelectorAll(".magnetic").forEach(el => {
+  el.addEventListener("mousemove", e => {
+    const r = el.getBoundingClientRect();
+    const dx = (e.clientX - (r.left + r.width / 2)) * 0.22;
+    const dy = (e.clientY - (r.top + r.height / 2)) * 0.22;
+    el.style.transform = `translate(${dx}px, ${dy}px)`;
+  });
+  el.addEventListener("mouseleave", () => {
+    el.style.transform = "translate(0px, 0px)";
+  });
+});
+
+/* 7. Button to Progress */
+function runButtonProgress(btn, fill, label, loadingText, doneText, callback) {
+  const orig = label.textContent;
+  btn.classList.add("is-loading");
+  fill.style.width = "0%";
+  label.textContent = loadingText;
+  requestAnimationFrame(() => { fill.style.width = "100%"; });
+  setTimeout(() => {
+    label.textContent = doneText;
+    if (callback) callback();
+    setTimeout(() => {
+      fill.style.width = "0%";
+      label.textContent = orig;
+      btn.classList.remove("is-loading");
+    }, 650);
+  }, 620);
+}
+
+document.getElementById("simRunBtn").addEventListener("click", () => {
+  runButtonProgress(
+    document.getElementById("simRunBtn"),
+    document.getElementById("simProgress"),
+    document.getElementById("simBtnLabel"),
+    "Predicting...",
+    "Updated!",
+    () => { renderSimulator(); renderScatter(); }
+  );
+});
+
+/* 8. Velocity Tilt */
+function bindVelocityTilt() {
+  document.querySelectorAll(".tilt-card").forEach(card => {
+    if (card.dataset.tiltBound) return;
+    card.dataset.tiltBound = "1";
+    card.addEventListener("mousemove", e => {
+      const r = card.getBoundingClientRect();
+      const x = (e.clientX - r.left) / r.width - 0.5;
+      const y = (e.clientY - r.top) / r.height - 0.5;
+      card.style.transform = `rotateX(${(-y * 8).toFixed(2)}deg) rotateY(${(x * 10).toFixed(2)}deg) translateY(-2px)`;
+    });
+    card.addEventListener("mouseleave", () => {
+      card.style.transform = "rotateX(0deg) rotateY(0deg) translateY(0px)";
+    });
+  });
+}
+
+/* 9. Hold to Confirm */
+const holdBtn = document.getElementById("resetFilterBtn");
+const holdFill = document.getElementById("holdFill");
+const holdLabel = document.getElementById("holdLabel");
+let holdTimer = null;
+let holdStart = 0;
+const HOLD_MS = 900;
+
+function cancelHold() {
+  if (holdTimer) { clearInterval(holdTimer); holdTimer = null; }
+  holdFill.style.width = "0%";
+  holdLabel.textContent = "Hold to Reset Filter";
+}
+function startHold() {
+  if (holdTimer) return;
+  holdStart = Date.now();
+  holdLabel.textContent = "Keep Holding...";
+  holdTimer = setInterval(() => {
+    const pct = Math.min(100, ((Date.now() - holdStart) / HOLD_MS) * 100);
+    holdFill.style.width = pct + "%";
+    if (pct >= 100) {
+      cancelHold();
+      activeCluster = null;
+      renderAll();
+      holdLabel.textContent = "Filter Reset!";
+      setTimeout(() => { holdLabel.textContent = "Hold to Reset Filter"; }, 900);
+    }
+  }, 20);
+}
+holdBtn.addEventListener("mousedown", startHold);
+holdBtn.addEventListener("touchstart", startHold, { passive: true });
+["mouseup","mouseleave","touchend","touchcancel"].forEach(ev => holdBtn.addEventListener(ev, cancelHold));
+
+/* Export CSV helper */
+function exportSampleCSV() {
+  const header = ["Cluster", ...COLS_22].join(",");
+  const lines = rawData.map(r => [`C${r._cluster}`, ...COLS_22.map(c => r[c])].join(","));
+  const blob = new Blob([[header, ...lines].join("\n")], { type: "text/csv" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "smartcart_segmented_22cols.csv";
+  a.click();
+}
+
+document.getElementById("searchInput").addEventListener("input", renderTable);
+["sBirth","sInc","sWine","sMeat","sRec","sVis","sKid","sTeen"].forEach(id => {
+  document.getElementById(id).addEventListener("input", () => { renderSimulator(); renderScatter(); });
+});
+
+document.getElementById("scatterCanvas").addEventListener("mousemove", e => {
+  const rect = e.target.getBoundingClientRect();
+  const mx = (e.clientX - rect.left) * (e.target.width / rect.width);
+  const my = (e.clientY - rect.top) * (e.target.height / rect.height);
+  const hit = plotPoints.find(p => Math.hypot(p.x - mx, p.y - my) < 8);
+  if (hit) {
+    const r = hit.r;
+    document.getElementById("hoverInfo").innerHTML = `
+      <div style="color:${CLUSTER_META[r._cluster].color};font-weight:700;">${CLUSTER_META[r._cluster].name}</div>
+      <div style="font-size:0.86rem;margin-top:6px;">
+        <b>ID:</b> ${r.ID} &nbsp;|&nbsp; <b>Education:</b> ${r.Education}<br>
+        <b>Income:</b> $${(+r.Income).toLocaleString()} &nbsp;|&nbsp; <b>Total Spend:</b> ${r._spend}<br>
+        <b>Recency:</b> ${r.Recency} days &nbsp;|&nbsp; <b>Web Visits:</b> ${r.NumWebVisitsMonth}
+      </div>
+    `;
+  }
+});
+
+document.getElementById("csvFile").addEventListener("change", e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  runButtonProgress(
+    document.getElementById("uploadBtn"),
+    document.getElementById("uploadProgress"),
+    document.getElementById("uploadLabel"),
+    "Loading CSV...",
+    "Loaded!",
+    () => {
+      const reader = new FileReader();
+      reader.onload = ev => {
+        const parsed = parseCSV(ev.target.result);
+        if (parsed.length) {
+          rawData = parsed;
+          activeCluster = null;
+          renderAll();
+        }
+      };
+      reader.readAsText(file);
+    }
+  );
+});
+
+/* Add Filter & Clear All Filters */
+document.getElementById("fCol").innerHTML = COLS_22.map(c => `<option value="${c}">${c}</option>`).join("");
+
+document.getElementById("addFilterToggleBtn").addEventListener("click", () => {
+  const box = document.getElementById("filterBuilder");
+  box.style.display = box.style.display === "none" ? "flex" : "none";
+  document.getElementById("fVal").focus();
+});
+
+document.getElementById("cancelFilterBtn").addEventListener("click", () => {
+  document.getElementById("filterBuilder").style.display = "none";
+  document.getElementById("fVal").value = "";
+});
+
+document.getElementById("applyFilterBtn").addEventListener("click", () => {
+  const col = document.getElementById("fCol").value;
+  const op = document.getElementById("fOp").value;
+  const val = document.getElementById("fVal").value.trim();
+  if (!val) return;
+  customFilters.push({ col, op, val });
+  document.getElementById("fVal").value = "";
+  document.getElementById("filterBuilder").style.display = "none";
+  renderTable();
+});
+
+document.getElementById("clearAllFiltersBtn").addEventListener("click", e => {
+  customFilters = [];
+  activeCluster = null;
+  document.getElementById("searchInput").value = "";
+  document.getElementById("filterBuilder").style.display = "none";
+  triggerSquash(e.currentTarget);
+  renderAll();
+});
+
+window.addEventListener("resize", () => moveTabPill(document.querySelector(".tab-btn.active")));
+renderAll();
+setTimeout(() => moveTabPill(document.querySelector(".tab-btn.active")), 50);
+</script>
+</body>
+</html>
